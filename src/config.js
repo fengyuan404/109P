@@ -69,6 +69,15 @@ export const CONFIG = {
       radiusAU: 8.5 / AU_KM,
       visualRadius: 0.4,
     },
+    planets: {
+      mercury: { name: '水星', a: 0.387, e: 0.2056, iDeg: 7.0, OmegaDeg: 0, omegaDeg: 0, M0: 0.8, periodDays: 87.97, visualRadius: 0.14, type: 'rocky', color: 0x9a9187 },
+      venus: { name: '金星', a: 0.723, e: 0.0068, iDeg: 3.39, OmegaDeg: 0, omegaDeg: 0, M0: 2.2, periodDays: 224.7, visualRadius: 0.30, type: 'rocky', color: 0xe6c88a, atmosphere: true, atmoColor: 0xffe6b0 },
+      mars: { name: '火星', a: 1.524, e: 0.0934, iDeg: 1.85, OmegaDeg: 0, omegaDeg: 0, M0: 4.1, periodDays: 686.98, visualRadius: 0.20, type: 'rocky', color: 0xd06a3a },
+      jupiter: { name: '木星', a: 5.203, e: 0.0489, iDeg: 1.3, OmegaDeg: 0, omegaDeg: 0, M0: 1.5, periodDays: 4332.6, visualRadius: 0.95, type: 'gas', color: 0xd9b58c, bandCount: 8, spot: true },
+      saturn: { name: '土星', a: 9.537, e: 0.0565, iDeg: 2.49, OmegaDeg: 0, omegaDeg: 0, M0: 3.3, periodDays: 10759, visualRadius: 0.8, type: 'gas', color: 0xe4cf9a, bandCount: 6, ring: true, ringColor: 0xcbb37a },
+      uranus: { name: '天王星', a: 19.19, e: 0.0472, iDeg: 0.77, OmegaDeg: 0, omegaDeg: 0, M0: 5.0, periodDays: 30688, visualRadius: 0.52, type: 'gas', color: 0x9fd6de, bandCount: 3, axialTilt: 98, ring: true, ringColor: 0x8fc0cc },
+      neptune: { name: '海王星', a: 30.07, e: 0.0086, iDeg: 1.77, OmegaDeg: 0, omegaDeg: 0, M0: 0.3, periodDays: 60182, visualRadius: 0.5, type: 'gas', color: 0x4068cc, bandCount: 5 },
+    },
   },
 
   // ---- 尘埃带 ----

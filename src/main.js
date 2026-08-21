@@ -7,6 +7,7 @@ import { prepEl, orbitPosition, makeOrbitLine } from './core/kepler.js';
 import { createSun } from './bodies/sun.js';
 import { createEarth } from './bodies/earth.js';
 import { createComet } from './bodies/comet.js';
+import { createPlanet } from './bodies/planet.js';
 import { createStarfield } from './effects/starfield.js';
 import { createDustBand } from './effects/dustBand.js';
 import { createMeteors } from './effects/meteors.js';
@@ -18,6 +19,8 @@ const { scene, camera, renderer, composer } = createScene(container);
 
 const earthEl = prepEl(CONFIG.bodies.earth);
 const cometEl = prepEl(CONFIG.bodies.comet);
+const planetEls = {};
+for (const key in CONFIG.bodies.planets) planetEls[key] = prepEl(CONFIG.bodies.planets[key]);
 
 // 轨道交点（AU）：8 月 12 日地球所在位置 = 地球串过尘埃带的穿越点
 const crossAU = orbitPosition(earthEl, CONFIG.time.showerDayOfYear * 86400, 1);
@@ -34,12 +37,23 @@ let scaleMode = CONFIG.defaultScale;
 let posScale = CONFIG.scaleModes[scaleMode].posScale;
 let bodyScale = CONFIG.scaleModes[scaleMode].bodyScale;
 const scaleTarget = { bodyScale };
+let orbitVisible = true;
 
 // ---------- 天体与特效 ----------
 const sun = createSun();
 const earth = createEarth();
 const comet = createComet();
 scene.add(sun.group, earth.group, comet.group);
+
+// 八大行星中的七大行星（除地球）
+const planets = {};
+const bodyByKey = { sun: sun.group, earth: earth.group, comet: comet.group };
+for (const key in CONFIG.bodies.planets) {
+  const p = createPlanet(CONFIG.bodies.planets[key], key);
+  planets[key] = p;
+  bodyByKey[key] = p.group;
+  scene.add(p.group);
+}
 
 const starfield = createStarfield(radiantDir);
 scene.add(starfield.group);
@@ -53,22 +67,36 @@ scene.add(meteors.meteors, meteors.aux);
 // ---------- 轨道线 ----------
 const orbitLines = {};
 function buildOrbitLines() {
-  for (const l of [orbitLines.earth, orbitLines.comet]) {
+  const old = [orbitLines.earth, orbitLines.comet, ...Object.values(orbitLines.planets || {})];
+  for (const l of old) {
     if (l) {
       scene.remove(l);
       l.geometry.dispose();
       l.material.dispose();
     }
   }
+  orbitLines.planets = {};
   orbitLines.earth = makeOrbitLine(earthEl, posScale, 512, CONFIG.orbit.opacity);
   orbitLines.earth.material.color.set(0x55aaff);
   orbitLines.comet = makeOrbitLine(cometEl, posScale, 2048, CONFIG.orbit.opacity);
   orbitLines.comet.material.color.set(0xffb06a);
   scene.add(orbitLines.earth, orbitLines.comet);
+  for (const key in planetEls) {
+    const line = makeOrbitLine(planetEls[key], posScale, 512, 0.28);
+    line.material.color.set(0x7fa0b8);
+    line.visible = orbitVisible;
+    orbitLines.planets[key] = line;
+    scene.add(line);
+  }
+}
+function setOrbitVisibility(on) {
+  for (const l of [orbitLines.earth, orbitLines.comet, ...Object.values(orbitLines.planets || {})]) {
+    if (l) l.visible = on;
+  }
 }
 buildOrbitLines();
 
-// 交汇点高亮标记
+// 交汇点高亮标记（仅辉光点，减弱 70%）
 function makeGlowSprite(color, scale) {
   const s = 128;
   const canvas = document.createElement('canvas');
@@ -90,17 +118,23 @@ function makeGlowSprite(color, scale) {
   return spr;
 }
 const crossMarker = makeGlowSprite('rgba(255,224,160,0.9)', 3);
+crossMarker.material.opacity = 0.3; // 辉光减弱 70%：保留中心高亮，不再刺眼
 scene.add(crossMarker);
 
 // ---------- 相机 ----------
 const rig = new CameraRig(camera, renderer.domElement);
 
-// 点击天体跟踪、双击回上帝视角
+// 点击天体跟踪 + 弹信息面板、双击回上帝视角
 const pickMeshes = [...sun.group.children, ...earth.pickMeshes, comet.nucleus];
 const pickMap = new Map();
-sun.group.children.forEach((o) => pickMap.set(o, sun.group));
-earth.pickMeshes.forEach((o) => pickMap.set(o, earth.group));
-pickMap.set(comet.nucleus, comet.group);
+sun.group.children.forEach((o) => pickMap.set(o, 'sun'));
+earth.pickMeshes.forEach((o) => pickMap.set(o, 'earth'));
+pickMap.set(comet.nucleus, 'comet');
+for (const key in planets) {
+  const p = planets[key];
+  pickMeshes.push(...p.pickMeshes);
+  p.pickMeshes.forEach((o) => pickMap.set(o, key));
+}
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downX = 0, downY = 0;
@@ -115,8 +149,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(pickMeshes, false);
   if (hits.length) {
-    const g = pickMap.get(hits[0].object);
-    if (g) rig.follow(g);
+    const key = pickMap.get(hits[0].object);
+    if (key) {
+      rig.follow(bodyByKey[key]);
+      ui.showInfo(key);
+    }
   }
 });
 renderer.domElement.addEventListener('dblclick', () => rig.goGodView());
@@ -138,8 +175,8 @@ const ui = createUI({
     toggleScale();
   },
   onOrbitToggle(on) {
-    orbitLines.earth.visible = on;
-    orbitLines.comet.visible = on;
+    orbitVisible = on;
+    setOrbitVisibility(on);
   },
   onAuxToggle(on) {
     meteors.setAuxVisible(on);
@@ -194,17 +231,23 @@ function animate() {
   earth.group.position.copy(earthAU).multiplyScalar(posScale);
   const cometAU = orbitPosition(cometEl, tSec, 1);
   comet.group.position.copy(cometAU).multiplyScalar(posScale);
+  for (const key in planets) {
+    const p = planets[key];
+    p.group.position.copy(orbitPosition(planetEls[key], tSec, 1)).multiplyScalar(posScale);
+  }
 
   // 尺度平滑
   bodyScale += (scaleTarget.bodyScale - bodyScale) * (1 - Math.exp(-dt * 4));
   sun.setScale(bodyScale);
   earth.setScale(bodyScale);
   comet.setScale(bodyScale);
+  for (const key in planets) planets[key].setScale(bodyScale);
 
-  // 天体自转 / 彗尾
+  // 天体自转 / 彗尾 / 行星自转
   sun.update(dt);
   earth.update(dt, sun.group.position);
   comet.update(dt, sun.group.position);
+  for (const key in planets) planets[key].update(dt, sun.group.position);
 
   // 流星触发（地球距交点越近越强）
   const distAU = earthAU.distanceTo(crossAU);
@@ -212,7 +255,7 @@ function animate() {
   meteors.setIntensity(proximity);
   meteors.update(dt, earth.group.position, radiantDir);
 
-  // 交汇点标记
+  // 交汇点标记（仅辉光点）
   crossMarker.position.copy(crossAU).multiplyScalar(posScale);
 
   // 相机
