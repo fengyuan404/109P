@@ -138,7 +138,8 @@ export function createMeteors() {
     const aPos = aux.geo.attributes.position.array;
     const aAlphaArr = aux.geo.attributes.aAlpha.array;
     for (let i = 0; i < pool; i++) {
-      const o = i * 3;
+      // LineSegments 每段 2 个顶点：段 i 占据顶点 (2i, 2i+1)，浮点偏移为 (6i) 与 (6i+3)
+      const o = i * 6;
       if (active[i]) {
         const dx = dir[i * 3], dy = dir[i * 3 + 1], dz = dir[i * 3 + 2];
         // 当前切向
