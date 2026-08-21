@@ -120,6 +120,12 @@ export const CONFIG = {
     cometOpacity: 0.2, // 彗星轨道线更淡：极度扁长轨道近近日点像"从太阳射出的线"，调淡避免误作流星射线
   },
 
+  // ---- UI 弹窗 ----
+  ui: {
+    guideOpacity: 0.8,     // "真实比例模式"提示整体透明度（越低越淡）
+    guideDurationMs: 1000, // 提示显示时长（ms）
+  },
+
   // ---- UI 文案 ----
   copy: {
     realScaleNotice:

@@ -89,6 +89,7 @@ const CSS = /* css */ `
     font-size: 13px;
     line-height: 1.7;
     text-align: center;
+    opacity: var(--guide-opacity, 0.9);
     transition: opacity 0.5s ease;
     z-index: 40;
   }
@@ -292,6 +293,7 @@ export function createUI(handlers) {
   const orbitBtn = $('#btn-orbit');
   const auxBtn = $('#btn-aux');
   const guide = $('#guide');
+  guide.style.setProperty('--guide-opacity', CONFIG.ui.guideOpacity);
   const info = $('#info');
   const statusEl = $('#status');
   let dragging = false;
@@ -388,7 +390,7 @@ export function createUI(handlers) {
     $('#guide-text').textContent = text;
     guide.classList.remove('hidden');
     clearTimeout(guideTimer);
-    guideTimer = setTimeout(() => guide.classList.add('hidden'), 8000);
+    guideTimer = setTimeout(() => guide.classList.add('hidden'), CONFIG.ui.guideDurationMs);
   }
   function hideLoader() {
     const l = document.getElementById('loader');
