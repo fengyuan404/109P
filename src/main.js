@@ -94,6 +94,8 @@ function setOrbitVisibility(on) {
   for (const l of [orbitLines.earth, orbitLines.comet, ...Object.values(orbitLines.planets || {})]) {
     if (l) l.visible = on;
   }
+  // 轨道线隐藏时，也隐藏英仙座星座轮廓连线（保留亮星与辐射点标记/标签）
+  starfield.constLines.visible = on;
 }
 buildOrbitLines();
 
@@ -239,6 +241,18 @@ function intensityLevel(p) {
   return '爆发';
 }
 
+// 辐射点 DOM 标签：复用向量（把辐射点投影到屏幕，字号固定、任意缩放清晰）
+const _radWorld = new THREE.Vector3();
+const _radView = new THREE.Vector3();
+function updateRadiantLabel() {
+  _radWorld.copy(radiantDir).multiplyScalar(CONFIG.starfield.radius * 0.96);
+  _radView.copy(_radWorld).applyMatrix4(camera.matrixWorldInverse);
+  const behind = _radView.z > 0; // 相机空间：镜头朝 -z，z>0 即在身后
+  _radWorld.project(camera);
+  const onScreen = !behind && Math.abs(_radWorld.x) < 1.1 && Math.abs(_radWorld.y) < 1.1;
+  ui.setRadiantLabel((_radWorld.x * 0.5 + 0.5) * innerWidth, (-_radWorld.y * 0.5 + 0.5) * innerHeight - 42, onScreen);
+}
+
 // ---------- 主循环 ----------
 const clock = new THREE.Clock();
 let fpsFrames = 0, fpsTime = 0, hudTimer = 0;
@@ -291,6 +305,9 @@ function animate() {
 
   // 渲染
   composer.render();
+
+  // 辐射点 DOM 标签投影定位
+  updateRadiantLabel();
 
   // HUD / 状态（约 4 次/秒）
   fpsFrames++;

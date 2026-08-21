@@ -130,6 +130,27 @@ const CSS = /* css */ `
     transition: opacity 0.4s ease;
   }
   #subtitle.hidden{ opacity: 0; pointer-events: none; }
+
+  #radiant-label{
+    position: fixed;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
+    padding: 6px 13px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: #eaf4ff;
+    background: rgba(12, 22, 42, 0.78);
+    border: 1px solid rgba(150, 190, 255, 0.5);
+    border-radius: 16px;
+    text-shadow: 0 0 8px rgba(130, 185, 255, 0.75);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 35;
+    transition: opacity 0.25s ease;
+  }
+  #radiant-label.hidden{ opacity: 0; }
   @media (max-width: 620px){
     #dock{ gap: 6px; padding: 8px; }
     #calendar-wrap{ min-width: 130px; }
@@ -273,6 +294,7 @@ export function createUI(handlers) {
     </div>
 
     <div id="subtitle" class="panel hidden"></div>
+    <div id="radiant-label">${CONFIG.constellation.label}</div>
 
     <div id="guide" class="panel hidden">
       <div class="t">提示</div>
@@ -384,6 +406,12 @@ export function createUI(handlers) {
     b.textContent = playing ? '停止解说' : '播放成因解说';
     b.classList.toggle('active', playing);
   }
+  function setRadiantLabel(x, y, visible) {
+    const el = $('#radiant-label');
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.classList.toggle('hidden', !visible);
+  }
   let guideTimer;
   function showGuide(text, title = '提示') {
     guide.querySelector('.t').textContent = title;
@@ -421,6 +449,7 @@ export function createUI(handlers) {
     showSubtitle,
     setSubtitleOn,
     setCinemaPlaying,
+    setRadiantLabel,
     showGuide,
     hideLoader,
     showInfo,

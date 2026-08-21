@@ -25,7 +25,7 @@ function makeGalaxyTexture() {
   return tex;
 }
 
-// 径向辉光 Sprite 纹理
+// 径向辉光 Sprite 纹理（柔和光晕，用于辐射点标记 / 星座亮星光晕）
 function makeGlow(color) {
   const s = 128;
   const canvas = document.createElement('canvas');
@@ -39,7 +39,25 @@ function makeGlow(color) {
   return new THREE.CanvasTexture(canvas);
 }
 
-// 星空：星点 + 银河渐变 + 英仙座辐射点（标记/连线/亮星）
+// 星点亮核 Sprite 纹理：中心高亮小白点 + 快速衰减的冷色光斑（避免大而模糊）
+function makeCoreTexture() {
+  const s = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = s;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.22, 'rgba(232,241,255,0.95)');
+  g.addColorStop(0.5, 'rgba(150,185,255,0.35)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  return new THREE.CanvasTexture(canvas);
+}
+
+// 星空：星点 + 银河渐变 + 英仙座辐射点（辉光标记/亮星轮廓连线）
+// 辐射点"英仙座辐射点"文字标签改为屏幕锚定的 DOM 标签（ui.js + main.js 投影定位），任意距离都清晰。
+
 export function createStarfield(radiantDir) {
   const group = new THREE.Group();
   const R = CONFIG.starfield.radius;
@@ -107,63 +125,82 @@ export function createStarfield(radiantDir) {
   galaxy.rotation.z = 0.6;
   group.add(galaxy);
 
-  // ---- 英仙座辐射点 ----
+  // ---- 英仙座（真实星表轮廓）----
+  const CST = CONFIG.constellation;
   const glowTex = makeGlow('rgba(180,220,255,0.9)');
+  const coreTex = makeCoreTexture();
+
+  // 切平面基：以辐射点方向为法线，t2 指向"北/上"，t1 指向"东/右"，用于按真实天球坐标摆放亮星
+  const up = new THREE.Vector3(0, 1, 0);
+  let t2;
+  if (Math.abs(radiantDir.dot(up)) < 0.999) {
+    t2 = up.clone().addScaledVector(radiantDir, -up.dot(radiantDir)).normalize();
+  } else {
+    t2 = new THREE.Vector3(0, 0, 1).addScaledVector(radiantDir, -radiantDir.z).normalize();
+  }
+  const t1 = new THREE.Vector3().crossVectors(t2, radiantDir).normalize();
+
+  // 辐射点标记（辉光点）
   const marker = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  marker.scale.setScalar(40);
+  marker.scale.setScalar(44);
   marker.position.copy(radiantDir).multiplyScalar(R * 0.96);
   group.add(marker);
 
-  // 辐射点标签
-  const labelCanvas = document.createElement('canvas');
-  labelCanvas.width = 256; labelCanvas.height = 96;
-  const lc = labelCanvas.getContext('2d');
-  lc.fillStyle = 'rgba(160,200,255,0.95)';
-  lc.font = 'bold 34px sans-serif';
-  lc.textAlign = 'center';
-  lc.fillText(CONFIG.radiant.label, 128, 52);
-  const label = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(labelCanvas), depthWrite: false })
-  );
-  label.position.copy(radiantDir).multiplyScalar(R * 0.9);
-  label.scale.setScalar(120);
-  group.add(label);
-
-  // 辐射点附近亮星 + 星座连线
-  const t1 = new THREE.Vector3();
-  const t2 = new THREE.Vector3();
-  if (Math.abs(radiantDir.y) < 0.9) t1.crossVectors(radiantDir, new THREE.Vector3(0, 1, 0)).normalize();
-  else t1.crossVectors(radiantDir, new THREE.Vector3(1, 0, 0)).normalize();
-  t2.crossVectors(radiantDir, t1).normalize();
+  // 把每颗英仙座亮星的真实天球坐标（RA/Dec）投影到以辐射点为原点的切平面
+  const raRad = THREE.MathUtils.degToRad(CST.radiantRA * 15);
+  const decRad = THREE.MathUtils.degToRad(CST.radiantDec);
+  const cosDec = Math.cos(decRad);
   const starDirs = [];
-  const offsets = [
-    [0, 0.35], [0.35, 0.2], [0.45, -0.1], [0.2, -0.35], [-0.15, -0.4], [-0.4, -0.15], [-0.45, 0.2], [-0.2, 0.4],
-  ];
-  for (const [o1, o2] of offsets) {
-    const d = radiantDir.clone().addScaledVector(t1, o1).addScaledVector(t2, o2).normalize();
-    starDirs.push(d);
-    const spr = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    spr.scale.setScalar(12 + Math.random() * 8);
-    spr.position.copy(d).multiplyScalar(R * 0.96);
-    group.add(spr);
-  }
-  // 连线（几段简单星座线）
-  const linePts = [];
-  const seq = [0, 1, 2, 3, 4, 5, 6, 7, 0];
-  for (let i = 0; i < seq.length - 1; i++) {
-    linePts.push(starDirs[seq[i]].clone().multiplyScalar(R * 0.955));
-    linePts.push(starDirs[seq[i + 1]].clone().multiplyScalar(R * 0.955));
-  }
-  const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
-  const lines = new THREE.LineSegments(
-    lineGeo,
-    new THREE.LineBasicMaterial({ color: 0x6fa8ff, transparent: true, opacity: 0.5, depthWrite: false })
-  );
-  group.add(lines);
+  for (const [, raH, decD, mag] of CST.stars) {
+    // 切平面近似：东向 = ΔRA·cos(Dec)，北向 = ΔDec
+    const east = (THREE.MathUtils.degToRad(raH * 15) - raRad) * cosDec;
+    const north = THREE.MathUtils.degToRad(decD) - decRad;
+    const dir = radiantDir.clone().addScaledVector(t1, east).addScaledVector(t2, north).normalize();
+    starDirs.push(dir);
 
-  return { group };
+    // 亮度：视星等越小越亮；映射到亮核 + 光晕尺寸
+    const brightness = THREE.MathUtils.clamp((6.0 - mag) / 4.5, 0.25, 1.0);
+    const p = dir.clone().multiplyScalar(R * 0.955);
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false,
+        color: 0xbfd6ff, opacity: CST.starHaloAlpha,
+      })
+    );
+    halo.scale.setScalar(THREE.MathUtils.lerp(CST.starHaloBase, CST.starHaloMax, brightness));
+    halo.position.copy(p);
+    group.add(halo);
+    const core = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: coreTex, blending: THREE.AdditiveBlending, depthWrite: false,
+        opacity: CST.starCoreAlpha,
+      })
+    );
+    core.scale.setScalar(THREE.MathUtils.lerp(CST.starCoreBase, CST.starCoreMax, brightness));
+    core.position.copy(p);
+    group.add(core);
+  }
+
+  // 星座连线（真实 topo：segment "剑"/"手臂" 轮廓）
+  const linePos = new Float32Array(CST.edges.length * 6);
+  CST.edges.forEach(([a, b], i) => {
+    const pa = starDirs[a].clone().multiplyScalar(R * 0.955);
+    const pb = starDirs[b].clone().multiplyScalar(R * 0.955);
+    linePos[i * 6] = pa.x; linePos[i * 6 + 1] = pa.y; linePos[i * 6 + 2] = pa.z;
+    linePos[i * 6 + 3] = pb.x; linePos[i * 6 + 4] = pb.y; linePos[i * 6 + 5] = pb.z;
+  });
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+  const constLines = new THREE.LineSegments(
+    lineGeo,
+    new THREE.LineBasicMaterial({
+      color: CST.lineColor, transparent: true, opacity: CST.lineOpacity, depthWrite: false,
+    })
+  );
+  group.add(constLines);
+
+  // 暴露星座连线：供"轨道线"开关联动隐藏
+  return { group, constLines };
 }
