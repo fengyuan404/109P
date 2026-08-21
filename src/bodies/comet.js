@@ -93,8 +93,10 @@ export function createComet() {
     };
   }
 
-  const ion = makeTail(tailCount.ion, 0x5aa0ff, 10, 0.06, 0.0, 0.6);
-  const dust = makeTail(tailCount.dust, 0xffd9a0, 22, 0.16, 0.5, 0.9);
+  // 彗尾：离子尾（直、偏蓝） + 尘埃尾（弯、偏暖）
+  // 长度/Bloom 已收敛：避免背日方向的彗尾在交叉日恰好指向地球，被误看成"从太阳射向地球的流星"
+  const ion = makeTail(tailCount.ion, 0x5aa0ff, 7, 0.06, 0.0, 0.6);
+  const dust = makeTail(tailCount.dust, 0xffd9a0, 15, 0.16, 0.5, 0.9);
 
   // 轴，用于彗尾散布（垂直于视线方向）
   const u = new THREE.Vector3(0, 1, 0);
@@ -135,7 +137,7 @@ export function createComet() {
         pos[i * 3 + 2] = pz + sunDir.z * bend;
       }
       t.geo.attributes.position.needsUpdate = true;
-      t.mat.uniforms.uOpacity.value = proximity * 0.9;
+      t.mat.uniforms.uOpacity.value = proximity * 0.7;
     };
     setTail(ion);
     setTail(dust);

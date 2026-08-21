@@ -79,7 +79,7 @@ function buildOrbitLines() {
   orbitLines.planets = {};
   orbitLines.earth = makeOrbitLine(earthEl, posScale, 512, CONFIG.orbit.opacity);
   orbitLines.earth.material.color.set(0x55aaff);
-  orbitLines.comet = makeOrbitLine(cometEl, posScale, 2048, CONFIG.orbit.opacity);
+  orbitLines.comet = makeOrbitLine(cometEl, posScale, 2048, CONFIG.orbit.cometOpacity);
   orbitLines.comet.material.color.set(0xffb06a);
   scene.add(orbitLines.earth, orbitLines.comet);
   for (const key in planetEls) {
@@ -119,7 +119,7 @@ function makeGlowSprite(color, scale) {
   return spr;
 }
 const crossMarker = makeGlowSprite('rgba(255,224,160,0.9)', 3);
-crossMarker.material.opacity = 0.3; // 辉光减弱 70%：保留中心高亮，不再刺眼
+crossMarker.material.opacity = 0.15; // 辉光=原值30%再减半：微弱提示交汇点
 scene.add(crossMarker);
 
 // ---------- 相机 ----------
@@ -225,7 +225,6 @@ function toggleScale() {
 ui.setPaused(false);
 ui.setSpeed(CONFIG.time.defaultSpeedIndex);
 ui.setScale(CONFIG.scaleModes[scaleMode].label);
-ui.showGuide(CONFIG.copy.guide, '欢迎来到太阳系沙盘');
 
 // ---------- 工具 ----------
 function fmtDate(d) {
@@ -275,11 +274,14 @@ function animate() {
   comet.update(dt, sun.group.position);
   for (const key in planets) planets[key].update(dt, sun.group.position);
 
-  // 流星触发（地球距交点越近越强）
+  // 流星触发（地球距交点越近越强，高斯窗口收紧至 σ=配置值）
   const distAU = earthAU.distanceTo(crossAU);
-  const proximity = Math.exp(-(distAU * distAU) / (2 * 0.2 * 0.2));
+  const sigmaAU = CONFIG.meteor.sigmaAU;
+  const proximity = Math.exp(-(distAU * distAU) / (2 * sigmaAU * sigmaAU));
   meteors.setIntensity(proximity);
-  meteors.update(dt, earth.group.position, radiantDir);
+  // 流星锚在地球大气壳层（可见半径 = bodyScale * visualRadius）
+  const earthRadius = bodyScale * CONFIG.bodies.earth.visualRadius;
+  meteors.update(dt, earth.group.position, radiantDir, earthRadius);
 
   // 交汇点标记（仅辉光点）
   crossMarker.position.copy(crossAU).multiplyScalar(posScale);

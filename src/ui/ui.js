@@ -273,8 +273,8 @@ export function createUI(handlers) {
 
     <div id="subtitle" class="panel hidden"></div>
 
-    <div id="guide" class="panel">
-      <div class="t">欢迎来到太阳系沙盘</div>
+    <div id="guide" class="panel hidden">
+      <div class="t">提示</div>
       <div id="guide-text"></div>
     </div>
 
