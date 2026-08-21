@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { createScene } from './core/scene.js';
 import { TimeEngine } from './core/timeEngine.js';
 import { CameraRig } from './core/cameraRig.js';
+import { createCinema } from './core/cinema.js';
 import { prepEl, orbitPosition, makeOrbitLine } from './core/kepler.js';
 import { createSun } from './bodies/sun.js';
 import { createEarth } from './bodies/earth.js';
@@ -143,6 +144,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   downY = e.clientY;
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (cinema.isPlaying) return; // 演出中禁止拾取交互
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // 拖拽不算点击
   pointer.x = (e.clientX / innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / innerHeight) * 2 + 1;
@@ -156,7 +158,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     }
   }
 });
-renderer.domElement.addEventListener('dblclick', () => rig.goGodView());
+renderer.domElement.addEventListener('dblclick', () => {
+  if (cinema.isPlaying) return;
+  rig.goGodView();
+});
 
 // ---------- UI ----------
 const ui = createUI({
@@ -181,7 +186,27 @@ const ui = createUI({
   onAuxToggle(on) {
     meteors.setAuxVisible(on);
   },
+  onCinema() {
+    if (cinema.isPlaying) cinema.stop();
+    else cinema.play();
+  },
+  onSubtitleToggle(on) {
+    ui.setSubtitleOn(on);
+    if (cinema.isPlaying) ui.showSubtitle(on);
+  },
 });
+
+// "播放成因解说"：解说运镜 + 字幕
+function getPose() {
+  return {
+    sunPos: sun.group.position,
+    cometPos: comet.group.position,
+    earthPos: earth.group.position,
+    radiantDir,
+    posScale,
+  };
+}
+const cinema = createCinema({ time, rig, meteors, ui, getPose });
 
 function toggleScale() {
   scaleMode = scaleMode === 'teaching' ? 'real' : 'teaching';
@@ -223,7 +248,8 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  time.update(dt);
+  if (cinema.isPlaying) cinema.update(dt);
+  else time.update(dt);
   const tSec = time.simDays * 86400;
 
   // 天体位置（AU -> 场景）
@@ -258,8 +284,8 @@ function animate() {
   // 交汇点标记（仅辉光点）
   crossMarker.position.copy(crossAU).multiplyScalar(posScale);
 
-  // 相机
-  rig.update(dt);
+  // 相机（解说演出时由 cinema 驱动）
+  if (!cinema.isPlaying) rig.update(dt);
 
   // 渲染
   composer.render();

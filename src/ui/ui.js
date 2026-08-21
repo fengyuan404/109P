@@ -115,6 +115,20 @@ const CSS = /* css */ `
     width: 100%;
     text-align: center;
   }
+  #subtitle{
+    left: 50%;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 10px 18px;
+    max-width: min(760px, 90vw);
+    font-size: 15px;
+    line-height: 1.6;
+    text-align: center;
+    color: #fff;
+    z-index: 30;
+    transition: opacity 0.4s ease;
+  }
+  #subtitle.hidden{ opacity: 0; pointer-events: none; }
   @media (max-width: 620px){
     #dock{ gap: 6px; padding: 8px; }
     #calendar-wrap{ min-width: 130px; }
@@ -253,7 +267,11 @@ export function createUI(handlers) {
       <button class="btn" id="btn-scale" title="尺度模式">教学模式</button>
       <button class="btn active" id="btn-orbit" title="轨道线">轨道线</button>
       <button class="btn active" id="btn-aux" title="辐射点辅助线">辐射点辅助线</button>
+      <button class="btn active" id="btn-sub" title="解说字幕">字幕</button>
+      <button class="btn" id="btn-cinema" title="播放成因解说">播放成因解说</button>
     </div>
+
+    <div id="subtitle" class="panel hidden"></div>
 
     <div id="guide" class="panel">
       <div class="t">欢迎来到太阳系沙盘</div>
@@ -277,6 +295,8 @@ export function createUI(handlers) {
   const info = $('#info');
   const statusEl = $('#status');
   let dragging = false;
+  let subtitleOn = true;
+  let lastSubtitle = '';
 
   // 速度档位
   const speedGroup = $('#speed-group');
@@ -309,6 +329,11 @@ export function createUI(handlers) {
     const on = auxBtn.classList.toggle('active');
     handlers.onAuxToggle(on);
   });
+  $('#btn-sub').addEventListener('click', () => {
+    const on = $('#btn-sub').classList.toggle('active');
+    handlers.onSubtitleToggle(on);
+  });
+  $('#btn-cinema').addEventListener('click', () => handlers.onCinema());
   $('#info-close').addEventListener('click', () => hideInfo());
 
   function setPaused(paused) {
@@ -335,6 +360,27 @@ export function createUI(handlers) {
   }
   function setCalendarFraction(f) {
     if (!dragging) calendar.value = Math.round(f * 1000);
+  }
+  function setSubtitle(text) {
+    lastSubtitle = text;
+    $('#subtitle').textContent = subtitleOn ? text : '';
+  }
+  function showSubtitle(show) {
+    $('#subtitle').classList.toggle('hidden', !(show && subtitleOn));
+  }
+  function setSubtitleOn(on) {
+    subtitleOn = on;
+    if (on) {
+      $('#subtitle').textContent = lastSubtitle;
+    } else {
+      $('#subtitle').textContent = '';
+      $('#subtitle').classList.add('hidden');
+    }
+  }
+  function setCinemaPlaying(playing) {
+    const b = $('#btn-cinema');
+    b.textContent = playing ? '停止解说' : '播放成因解说';
+    b.classList.toggle('active', playing);
   }
   let guideTimer;
   function showGuide(text, title = '提示') {
@@ -369,6 +415,10 @@ export function createUI(handlers) {
     setStatus,
     setFPS,
     setCalendarFraction,
+    setSubtitle,
+    showSubtitle,
+    setSubtitleOn,
+    setCinemaPlaying,
     showGuide,
     hideLoader,
     showInfo,

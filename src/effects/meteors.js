@@ -152,6 +152,9 @@ export function createMeteors() {
     aux: aux.mesh,
     setIntensity,
     update,
+    get auxVisible() {
+      return auxVisible;
+    },
     setAuxVisible(v) {
       auxVisible = v;
       aux.mesh.visible = v;
