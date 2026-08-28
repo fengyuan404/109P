@@ -163,6 +163,7 @@ export const CONFIG = {
   ui: {
     guideOpacity: 0.8,     // "真实比例模式"提示整体透明度（越低越淡）
     guideDurationMs: 1000, // 提示显示时长（ms）
+    dblclickMs: 400,       // 单击延迟执行的窗口（ms）：双击时由原生 dblclick 取消，避免双击被单击动作误触发
   },
 
   // ---- UI 文案 ----

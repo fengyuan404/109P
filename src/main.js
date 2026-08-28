@@ -128,11 +128,11 @@ scene.add(crossMarker);
 const rig = new CameraRig(camera, renderer.domElement);
 
 // 点击天体跟踪 + 弹信息面板、双击回上帝视角
-const pickMeshes = [...sun.group.children, ...earth.pickMeshes, comet.nucleus];
+const pickMeshes = [...sun.group.children, ...earth.pickMeshes, ...comet.pickMeshes];
 const pickMap = new Map();
 sun.group.children.forEach((o) => pickMap.set(o, 'sun'));
 earth.pickMeshes.forEach((o) => pickMap.set(o, 'earth'));
-pickMap.set(comet.nucleus, 'comet');
+comet.pickMeshes.forEach((o) => pickMap.set(o, 'comet'));
 for (const key in planets) {
   const p = planets[key];
   pickMeshes.push(...p.pickMeshes);
@@ -141,6 +141,40 @@ for (const key in planets) {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downX = 0, downY = 0;
+const DBL_MS = CONFIG.ui.dblclickMs;
+let singleTimer = null; // 待执行的"单击"定时器
+
+// 拾取：命中天体返回 key，未命中返回 null
+function pickKey(e) {
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickMeshes, false);
+  return hits.length ? pickMap.get(hits[0].object) : null;
+}
+
+// 单击：跟踪天体 + 弹信息面板（保留现逻辑）
+function handleSingleClick(key) {
+  if (!key) return;
+  rig.follow(bodyByKey[key]);
+  ui.showInfo(key);
+}
+
+// 双击：未跟踪该天体 → 跟踪其运动；已跟踪 → 回默认视角；空白 → 回默认视角
+function handleDoubleClick(key) {
+  if (cinema.isPlaying) return;
+  if (key && rig.followTarget === bodyByKey[key]) {
+    rig.goGodView();
+    ui.hideInfo();
+  } else if (key) {
+    rig.follow(bodyByKey[key]);
+    ui.showInfo(key);
+  } else {
+    rig.goGodView();
+    ui.hideInfo();
+  }
+}
+
 renderer.domElement.addEventListener('pointerdown', (e) => {
   downX = e.clientX;
   downY = e.clientY;
@@ -148,21 +182,22 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (cinema.isPlaying) return; // 演出中禁止拾取交互
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // 拖拽不算点击
-  pointer.x = (e.clientX / innerWidth) * 2 - 1;
-  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(pickMeshes, false);
-  if (hits.length) {
-    const key = pickMap.get(hits[0].object);
-    if (key) {
-      rig.follow(bodyByKey[key]);
-      ui.showInfo(key);
-    }
-  }
+  // 单击延迟执行：给原生 dblclick 留出判定窗口；若随后触发双击，dblclick 会取消它
+  const key = pickKey(e);
+  if (singleTimer) clearTimeout(singleTimer);
+  singleTimer = setTimeout(() => {
+    singleTimer = null;
+    handleSingleClick(key);
+  }, DBL_MS);
 });
-renderer.domElement.addEventListener('dblclick', () => {
+// 双击切换：用浏览器原生 dblclick（按系统双击速度判定，窗口更大更稳），命中天体则切换跟踪/回默认视角
+renderer.domElement.addEventListener('dblclick', (e) => {
   if (cinema.isPlaying) return;
-  rig.goGodView();
+  if (singleTimer) {
+    clearTimeout(singleTimer);
+    singleTimer = null;
+  }
+  handleDoubleClick(pickKey(e));
 });
 
 // ---------- UI ----------
