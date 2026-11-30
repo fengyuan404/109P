@@ -1,5 +1,14 @@
 # 太阳系 · 英仙座流星雨成因教育沙盘
 
+**中文** | [English](README.en.md)
+
+![版本](https://img.shields.io/badge/version-0.1.0-2f6feb?style=flat-square)
+![three.js](https://img.shields.io/badge/three.js-0.185.1-000000?style=flat-square&logo=threedotjs&logoColor=white)
+![vite](https://img.shields.io/badge/vite-8.2.2-646CFF?style=flat-square&logo=vite&logoColor=white)
+![单文件构建](https://img.shields.io/badge/build-single%20HTML%20%C2%B7%20offline-2ea043?style=flat-square)
+![零外部资源](https://img.shields.io/badge/external%20assets-0-0e7490?style=flat-square)
+![用途](https://img.shields.io/badge/license-personal%20%C2%B7%20educational-8b949e?style=flat-square)
+
 > 单文件 3D 网页教育应用，零外部资源，双击 `dist/index.html` 即可离线运行。
 
 每年 8 月 12 日前后，地球夜空里的「英仙座流星雨」到底是怎么来的？这个项目用一段可交互的太阳系 3D 沙盘把成因讲清楚：它不是「星星掉下来」，而是地球在公转轨道上「串过」彗星抛撒的尘埃带。
